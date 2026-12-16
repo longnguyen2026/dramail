@@ -5,7 +5,9 @@ VERSION="0.18.0"
 TAG="dramail"
 DEB_NAME="dramail_${VERSION}_amd64.deb"
 DEB_URL="https://github.com/longnguyen2026/dramail/releases/download/${TAG}/${DEB_NAME}"
-TMP_DEB="/tmp/${DEB_NAME}"
+
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dramail-install.XXXXXX")"
+TMP_DEB="${TMP_DIR}/${DEB_NAME}"
 
 log_info() { echo -e "\033[1;34m[INFO]\033[0m $*"; }
 log_warn() { echo -e "\033[1;33m[WARN]\033[0m $*"; }
@@ -13,7 +15,7 @@ log_ok()   { echo -e "\033[1;32m[OK]\033[0m $*"; }
 log_err()  { echo -e "\033[1;31m[ERR]\033[0m $*" >&2; }
 
 cleanup() {
-    rm -f "$TMP_DEB"
+    rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
