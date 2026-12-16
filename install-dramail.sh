@@ -60,7 +60,7 @@ detect_installed() {
 
 remove_installed() {
     if pgrep -x "dramail" >/dev/null 2>&1 || pgrep -x "mailcraft" >/dev/null 2>&1; then
-        log_warn "Ứng dụng Dramail/MailCraft đang chạy."
+        log_warn "Ứng dụng Dramail đang chạy."
         if ask_yes_no "Đóng ứng dụng đang chạy trước khi gỡ?"; then
             pkill -x "dramail" 2>/dev/null || true
             pkill -x "mailcraft" 2>/dev/null || true
@@ -120,7 +120,7 @@ if (( ${#INSTALLED_PKGS[@]} > 0 || ${#INSTALLED_BINS[@]} > 0 )); then
         log_info "Giữ nguyên bản hiện tại."
     fi
 else
-    log_info "Chưa cài đặt Dramail/MailCraft."
+    log_info "Chưa cài đặt Dramail."
 fi
 
 if ! ask_yes_no "Tải và cài đặt mới Dramail ${VERSION} không?"; then
