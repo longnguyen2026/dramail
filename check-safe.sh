@@ -8,7 +8,7 @@ set -o pipefail
 umask 077
 
 VERSION="2.0"
-TARGET_DIR=""
+TARGET_DIR="."
 ALLOW_BROAD=0
 REPORT_DIR=""
 ONLINE=0
@@ -61,13 +61,6 @@ while (($#)); do
         *) if [[ -n "$TARGET_DIR" ]]; then echo "Chỉ định nhiều thư mục source không được hỗ trợ."; exit 2; fi; TARGET_DIR="$1"; shift ;;
     esac
 done
-
-if [[ -z "$TARGET_DIR" ]]; then
-    echo "[LỖI] Bạn phải chỉ định thư mục source cần kiểm tra."
-    echo "Ví dụ: $0 ~/Documents/Dramail"
-    echo "Script sẽ không tự mặc định quét thư mục hiện tại nữa."
-    exit 2
-fi
 
 if [[ ! -d "$TARGET_DIR" ]]; then
     echo "[LỖI] Thư mục không tồn tại: $TARGET_DIR" >&2
