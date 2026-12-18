@@ -8,7 +8,8 @@ set -o pipefail
 umask 077
 
 VERSION="2.0"
-TARGET_DIR="."
+TARGET_DIR=""
+ALLOW_BROAD=0
 REPORT_DIR=""
 ONLINE=0
 RUN_CARGO_CHECK=0
@@ -33,6 +34,7 @@ Options:
   --online        Cho phép cargo audit / cargo check truy cập mạng khi cần
   --cargo-check   Chạy cargo check --offline (không tự chuyển sang online)
   --max-file-mb N Bỏ qua file lớn hơn N MB khi quét nội dung (mặc định 25)
+  --allow-broad  Cho phép quét HOME / /home / (không khuyến nghị)
   -h, --help      Hiển thị trợ giúp
 
 Ví dụ:
@@ -53,11 +55,19 @@ while (($#)); do
         --online) ONLINE=1; shift ;;
         --cargo-check) RUN_CARGO_CHECK=1; shift ;;
         --max-file-mb) [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || { echo "Giá trị --max-file-mb không hợp lệ"; exit 2; }; MAX_FILE_MB="$2"; shift 2 ;;
+        --allow-broad) ALLOW_BROAD=1; shift ;;
         -h|--help) usage; exit 0 ;;
         --*) echo "Tùy chọn không hợp lệ: $1"; usage; exit 2 ;;
-        *) if [[ "$TARGET_DIR" != "." ]]; then echo "Chỉ định nhiều thư mục source không được hỗ trợ."; exit 2; fi; TARGET_DIR="$1"; shift ;;
+        *) if [[ -n "$TARGET_DIR" ]]; then echo "Chỉ định nhiều thư mục source không được hỗ trợ."; exit 2; fi; TARGET_DIR="$1"; shift ;;
     esac
 done
+
+if [[ -z "$TARGET_DIR" ]]; then
+    echo "[LỖI] Bạn phải chỉ định thư mục source cần kiểm tra."
+    echo "Ví dụ: $0 ~/Documents/Dramail"
+    echo "Script sẽ không tự mặc định quét thư mục hiện tại nữa."
+    exit 2
+fi
 
 if [[ ! -d "$TARGET_DIR" ]]; then
     echo "[LỖI] Thư mục không tồn tại: $TARGET_DIR" >&2
@@ -65,6 +75,12 @@ if [[ ! -d "$TARGET_DIR" ]]; then
 fi
 
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd -P)" || exit 1
+if [[ $ALLOW_BROAD -ne 1 && ( "$TARGET_DIR" == "/" || "$TARGET_DIR" == "/home" || "$TARGET_DIR" == "$HOME" ) ]]; then
+    echo "[CHẶN] Bạn đang chọn thư mục quá rộng: $TARGET_DIR"
+    echo "Hãy chỉ định thư mục dự án, ví dụ: $HOME/Documents/Dramail"
+    echo "Nếu thực sự muốn quét phạm vi rộng, thêm --allow-broad (không khuyến nghị)."
+    exit 2
+fi
 REPORT_DIR="${REPORT_DIR:-$TARGET_DIR/.audit-reports}"
 mkdir -p "$REPORT_DIR" || { echo "[LỖI] Không tạo được thư mục báo cáo: $REPORT_DIR"; exit 1; }
 REPORT="$REPORT_DIR/source-audit-$TIMESTAMP.txt"
@@ -92,7 +108,7 @@ log "Nguyên tắc: chỉ đọc source; không tự sửa hoặc xóa file."
 section "[1] CẤU TRÚC DỰ ÁN VÀ FILE CẦN CHÚ Ý"
 (
     cd "$TARGET_DIR" || exit
-    find . \( -type d \( "${PRUNE_EXPR[@]/#/-o }" \) -prune \) -o \
+    find . \( -type d \( -name .git -o -name target -o -name node_modules -o -name vendor -o -name .venv -o -name venv -o -name dist -o -name build -o -name .audit-reports \) -prune \) -o \
         \( -type f -printf '%p\t%k KB\n' \) 2>/dev/null | sort | head -n 5000
 ) | tee -a "$REPORT"
 log "--- File thực thi / binary / archive (ngoài thư mục build phổ biến) ---"
@@ -109,11 +125,11 @@ Command::new|std::process::Command|process\.spawn|child_process|execSync|spawnSy
 base64[[:space:]]+(-d|--decode)|openssl[[:space:]]+enc
 chmod[[:space:]]+\+x|chattr|crontab|systemctl[[:space:]]+enable
 authorized_keys|\.ssh/id_|\.gnupg|Login Data|Cookies|Local State
-keylogger|clipboard|screenshot|screen capture|input event|keyboard hook
+keylogger|capture.*(keyboard|keystroke)|keyboard.*(hook|logger)|screen.?capture.*(upload|send)|clipboard.*(upload|send|exfiltrat)
 /dev/tcp|nc[[:space:]]+-|netcat|socat
 EOF
 if have rg; then
-    (cd "$TARGET_DIR" && rg -n -i --hidden -g '!**/.git/**' -g '!**/target/**' -g '!**/node_modules/**' -g '!**/vendor/**' -g '!**/.venv/**' -g '!**/venv/**' -g '!**/.audit-reports/**' -f "$PATTERN_FILE" .) 2>&1 | tee "$TMP_DIR/risk.txt" | tee -a "$REPORT" || true
+    (cd "$TARGET_DIR" && rg -n -i --hidden -g '!**/.git/**' -g '!**/target/**' -g '!**/node_modules/**' -g '!**/vendor/**' -g '!**/.venv/**' -g '!**/venv/**' -g '!**/.audit-reports/**' -g '!**/*.po' -g '!**/*.pot' -g '!**/*.mo' -g '!**/i18n/**/po/**' -f "$PATTERN_FILE" .) 2>&1 | tee "$TMP_DIR/risk.txt" | tee -a "$REPORT" || true
 else
     log "[INFO] Chưa cài ripgrep (rg); dùng grep giới hạn theo file văn bản."
     find "$TARGET_DIR" -type f \
@@ -127,7 +143,7 @@ log "Số dòng khớp mẫu cần xem xét: $RISK_COUNT (không đồng nghĩa 
 
 section "[3] URL, DOMAIN, IP VÀ KẾT NỐI MẠNG"
 if have rg; then
-    (cd "$TARGET_DIR" && rg -n -o --hidden -g '!**/.git/**' -g '!**/target/**' -g '!**/node_modules/**' -g '!**/vendor/**' -g '!**/.audit-reports/**' 'https?://[^"'\'' )<>]+'|wss?://[^"'\'' )<>]+'|([0-9]{1,3}\.){3}[0-9]{1,3}' .) 2>/dev/null | sort -u | head -n 1000 | tee -a "$REPORT" || true
+    (cd "$TARGET_DIR" && rg -n -o --hidden -g '!**/.git/**' -g '!**/target/**' -g '!**/node_modules/**' -g '!**/vendor/**' -g '!**/.audit-reports/**' -g '!**/*.po' -g '!**/*.pot' -g '!**/*.mo' -g '!**/i18n/**/po/**' 'https?://[^[:space:]"<>]+|wss?://[^[:space:]"<>]+|([0-9]{1,3}\\.){3}[0-9]{1,3}' .) 2>/dev/null | sort -u | head -n 1000 | tee -a "$REPORT" || true
 else
     log "[INFO] Cài ripgrep để trích xuất URL/IP chính xác hơn."
 fi
@@ -138,7 +154,7 @@ fi
 
 section "[4] SECRET, TOKEN, PRIVATE KEY VÀ THÔNG TIN NHẠY CẢM"
 if have rg; then
-    (cd "$TARGET_DIR" && rg -n -i --hidden -g '!**/.git/**' -g '!**/target/**' -g '!**/node_modules/**' -g '!**/vendor/**' -g '!**/.audit-reports/**' '(api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|password[[:space:]]*[:=]|BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})' .) 2>/dev/null | tee "$TMP_DIR/secrets.txt" | tee -a "$REPORT" || true
+    (cd "$TARGET_DIR" && rg -n -i --hidden -g '!**/.git/**' -g '!**/target/**' -g '!**/node_modules/**' -g '!**/vendor/**' -g '!**/.audit-reports/**' -g '!**/*.po' -g '!**/*.pot' -g '!**/*.mo' -g '!**/i18n/**/po/**' '(api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|password[[:space:]]*[:=]|BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})' .) 2>/dev/null | tee "$TMP_DIR/secrets.txt" | tee -a "$REPORT" || true
 else
     log "[INFO] Cần ripgrep để quét secrets toàn diện hơn."
 fi
