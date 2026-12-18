@@ -7,8 +7,8 @@ set -u
 set -o pipefail
 umask 077
 
-VERSION="2.0"
-TARGET_DIR="."
+VERSION="2.3"
+TARGET_DIR=""
 ALLOW_BROAD=0
 REPORT_DIR=""
 ONLINE=0
@@ -24,7 +24,7 @@ TMP_DIR=""
 
 usage() {
     cat <<'EOF'
-LONG PRO SOURCE AUDIT 2.0
+LONG PRO SOURCE AUDIT 2.3
 
 Usage:
   ./audit-source.sh [source_directory] [options]
@@ -61,6 +61,8 @@ while (($#)); do
         *) if [[ -n "$TARGET_DIR" ]]; then echo "Chỉ định nhiều thư mục source không được hỗ trợ."; exit 2; fi; TARGET_DIR="$1"; shift ;;
     esac
 done
+
+TARGET_DIR="${TARGET_DIR:-.}"
 
 if [[ ! -d "$TARGET_DIR" ]]; then
     echo "[LỖI] Thư mục không tồn tại: $TARGET_DIR" >&2
