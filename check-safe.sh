@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LONG PRO SOURCE AUDIT 2.0
+# LONG PRO SOURCE AUDIT 2.3
 # Read-only source security review for Linux projects (Rust / JS / Python / DEB).
 # No source files are modified. Network-based checks are OFF unless --online is supplied.
 
