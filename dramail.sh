@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="0.18.0"
+VERSION="1.18.0"
 TAG="dramail"
 DEB_NAME="dramail_${VERSION}_amd64.deb"
 DEB_URL="https://github.com/longnguyen2026/dramail/releases/download/${TAG}/${DEB_NAME}"
