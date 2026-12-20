@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Bản chưa có themes và icon 3D
-VERSION="0.18.0"
+# Bản 1.18.0 có themes và icon 3D
+VERSION="1.18.0"
 TAG="dramail"
 DEB_NAME="dramail_${VERSION}_amd64.deb"
 DEB_URL="https://github.com/longnguyen2026/dramail/releases/download/${TAG}/${DEB_NAME}"
